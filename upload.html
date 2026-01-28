@@ -101,6 +101,35 @@
 <body>
     <div class="container">
         <h1>Upload Image to AliOSS</h1>
+        
+        <!-- Credentials Configuration Section -->
+        <div style="background-color: #e7f3ff; border: 1px solid #b3d9ff; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+            <h2 style="margin-top: 0; color: #0056b3; font-size: 16px;">⚙️ OSS Configuration</h2>
+            <div class="form-group">
+                <label for="accessKeyId">Access Key ID:</label>
+                <input type="text" id="accessKeyId" placeholder="LTAI5t7wkHegcFtZ2kcnh6Xc">
+            </div>
+            <div class="form-group">
+                <label for="accessKeySecret">Access Key Secret:</label>
+                <input type="password" id="accessKeySecret" placeholder="6C5gtq2MltMb17kkdY7HJQEc5DuSWv">
+                <small style="color: #666; font-weight: normal;">
+                    <input type="checkbox" id="showSecret" style="margin-right: 5px;">
+                    Show Secret
+                </small>
+            </div>
+            <div class="form-group">
+                <label for="bucket">Bucket Name:</label>
+                <input type="text" id="bucket" placeholder="n8n-news">
+            </div>
+            <div class="form-group">
+                <label for="region">Region:</label>
+                <input type="text" id="region" placeholder="oss-cn-hongkong">
+                <small style="color: #666; font-weight: normal;">Examples: oss-cn-beijing, oss-cn-shanghai, oss-us-west-1</small>
+            </div>
+        </div>
+
+        <!-- File Upload Section -->
+        <h2 style="font-size: 16px; color: #333; margin-top: 30px; margin-bottom: 15px;">📤 Upload Image</h2>
         <form id="uploadForm">
             <div class="form-group">
                 <label for="imageFile">Select Image File:</label>
@@ -118,19 +147,32 @@
     </div>
 
     <script>
-        // AliOSS configuration - Replace with your actual credentials
-        // See .env.example for setup instructions
-        const accessKeyId = 'LTAI5t7wkHegcFtZ2kcnh6Xc';
-        const accessKeySecret = '6C5gtq2MltMb17kkdY7HJQEc5DuSWv';
-        const bucket = 'n8n-news';
-        const region = 'oss-cn-hongkong';
+        // Get credential inputs from UI
+        const accessKeyIdInput = document.getElementById('accessKeyId');
+        const accessKeySecretInput = document.getElementById('accessKeySecret');
+        const bucketInput = document.getElementById('bucket');
+        const regionInput = document.getElementById('region');
+        const showSecretCheckbox = document.getElementById('showSecret');
+
+        // Toggle password visibility
+        showSecretCheckbox.addEventListener('change', function() {
+            accessKeySecretInput.type = this.checked ? 'text' : 'password';
+        });
+
+        // Get credential values from UI
+        function getCredentials() {
+            return {
+                accessKeyId: accessKeyIdInput.value.trim(),
+                accessKeySecret: accessKeySecretInput.value.trim(),
+                bucket: bucketInput.value.trim(),
+                region: regionInput.value.trim()
+            };
+        }
 
         // Validate credentials
         function validateCredentials() {
-            if (accessKeyId === 'REPLACE_WITH_YOUR_ACCESS_KEY_ID' || 
-                accessKeySecret === 'REPLACE_WITH_YOUR_ACCESS_KEY_SECRET' ||
-                bucket === 'REPLACE_WITH_YOUR_BUCKET_NAME' || 
-                region === 'REPLACE_WITH_YOUR_REGION') {
+            const creds = getCredentials();
+            if (!creds.accessKeyId || !creds.accessKeySecret || !creds.bucket || !creds.region) {
                 return false;
             }
             return true;
@@ -165,7 +207,7 @@
 
             // Validate credentials first
             if (!validateCredentials()) {
-                showResult('❌ ERROR: Credentials are not configured. Please check the code.', 'error');
+                showResult('❌ ERROR: Please fill in all OSS credentials above before uploading.', 'error');
                 return;
             }
 
@@ -236,6 +278,8 @@
 
         // Generate OSS upload parameters
         function generateOSSParams(fileName, base64Data) {
+            const creds = getCredentials();
+            
             // Get content type
             const contentType = getContentType(fileName);
 
@@ -249,20 +293,20 @@
             const canonicalizedOSSHeaders = "x-oss-object-acl:public-read\n";
 
             // Build canonicalized resource
-            const canonicalizedResource = `/${bucket}/${objectName}`;
+            const canonicalizedResource = `/${creds.bucket}/${objectName}`;
 
             // Build string to sign
             const stringToSign = `PUT\n\n${contentType}\n${date}\n${canonicalizedOSSHeaders}${canonicalizedResource}`;
 
             // Calculate signature
-            const signature = CryptoJS.HmacSHA1(stringToSign, accessKeySecret).toString(CryptoJS.enc.Base64);
+            const signature = CryptoJS.HmacSHA1(stringToSign, creds.accessKeySecret).toString(CryptoJS.enc.Base64);
 
             // Build authorization
-            const authorization = `OSS ${accessKeyId}:${signature}`;
+            const authorization = `OSS ${creds.accessKeyId}:${signature}`;
 
             // Build URLs
-            const url = `http://${bucket}.${region}.aliyuncs.com/${objectName}`;
-            const publicUrl = `https://${bucket}.${region}.aliyuncs.com/${objectName}`;
+            const url = `http://${creds.bucket}.${creds.region}.aliyuncs.com/${objectName}`;
+            const publicUrl = `https://${creds.bucket}.${creds.region}.aliyuncs.com/${objectName}`;
 
             return {
                 fileData: base64Data,
